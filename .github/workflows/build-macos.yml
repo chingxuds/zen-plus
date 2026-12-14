@@ -1,0 +1,50 @@
+name: Build zen-plus macOS (unsigned, arm64)
+
+# 放到 fork 仓库的 .github/workflows/ 目录下，然后在 Actions 页面手动触发。
+# 不依赖任何 Apple Developer secrets，不签名、不公证，产物是 build/bin/Zen.app。
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-macos:
+    name: Build macOS arm64
+    runs-on: macos-latest # arm64 (M-series) runner
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: upstream-chain
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+          cache: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Install Wails CLI v2.14.0
+        shell: bash
+        run: go install "github.com/wailsapp/wails/v2/cmd/wails@v2.14.0"
+
+      - uses: go-task/setup-task@v2
+        with:
+          version: 3.x
+
+      # app-noupdate 注入 NoSelfUpdate=true，防止自动更新把 fork 替换回官方 Zen
+      - name: Build unsigned .app (self-update disabled)
+        run: task build:app-noupdate ARCH=arm64
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Zen-macos-arm64-unsigned
+          path: build/bin/Zen.app
+          if-no-files-found: error
